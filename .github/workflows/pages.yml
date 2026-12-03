@@ -1,0 +1,46 @@
+name: Deploy CareerPilot AI to Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'CareerPilot_AI_Supabase_Deployment.zip'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: careerpilot-pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and unpack the deployment source
+        run: |
+          echo '67625ee6adc3f196bdf8e7fb1f972bf71e9beca96fd6f472db970f4390c89b2b  CareerPilot_AI_Supabase_Deployment.zip' | sha256sum --check
+          unzip -q CareerPilot_AI_Supabase_Deployment.zip -d app
+          node --test app/tests/chat.test.mjs
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Build CareerPilot AI
+        working-directory: app/frontend
+        env:
+          VITE_SUPABASE_URL: https://xldibqdnjoqvzjldnhgr.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Z4VKFBACvDe5e1Tl0tqYIw_5NKjNlT1
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/frontend/dist
+      - uses: actions/deploy-pages@v4
+        id: deployment
